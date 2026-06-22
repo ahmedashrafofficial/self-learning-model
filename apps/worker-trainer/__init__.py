@@ -1,0 +1,3 @@
+"""
+Worker Trainer init.
+"""

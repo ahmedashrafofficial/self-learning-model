@@ -1,0 +1,69 @@
+Task Goal: hello
+Starting session...
+Session ID: sess_01KVJHQDF8FABS409K90K0JH0K
+Executing task RLM loop...
++--------------------- Traceback (most recent call last) ---------------------+
+| D:\P.L\AI\projects\self-learning-model\apps\cli\__main__.py:131 in task     |
+|                                                                             |
+|   128     console.print(f"[green]Session ID: {session.session_id}[/green]") |
+|   129                                                                       |
+|   130     console.print("[dim]Executing task RLM loop...[/dim]")            |
+| > 131     final_output = orchestrator.execute_task(session.session_id, goal |
+|   132                                                                       |
+|   133     console.print("\n[bold green]Final Output:[/bold green]")         |
+|   134     console.print(final_output)                                       |
+|                                                                             |
+| D:\P.L\AI\projects\self-learning-model\packages\controller\orchestrator.py: |
+| 86 in execute_task                                                          |
+|                                                                             |
+|    83             ))                                                        |
+|    84                                                                       |
+|    85             try:                                                      |
+| >  86                 content, tool_calls = self.ollama.generate(           |
+|    87                     system_instruction=system_instruction,            |
+|    88                     messages=transcript,                              |
+|    89                 )                                                     |
+|                                                                             |
+| D:\P.L\AI\projects\self-learning-model\packages\model_runtime\ollama_adapte |
+| r.py:48 in generate                                                         |
+|                                                                             |
+|   45             *messages,                                                 |
+|   46         ]                                                              |
+|   47                                                                        |
+| > 48         response = self.client.chat(                                   |
+|   49             model=self.model,                                          |
+|   50             messages=formatted_messages,                               |
+|   51             options={"temperature": temperature},                      |
+|                                                                             |
+| C:\Python314\Lib\site-packages\ollama\_client.py:387 in chat                |
+|                                                                             |
+|    384                                                                      |
+|    385     Returns `ChatResponse` if `stream` is `False`, otherwise returns |
+|    386     """                                                              |
+| >  387     return self._request(                                            |
+|    388       ChatResponse,                                                  |
+|    389       'POST',                                                        |
+|    390       '/api/chat',                                                   |
+|                                                                             |
+| C:\Python314\Lib\site-packages\ollama\_client.py:199 in _request            |
+|                                                                             |
+|    196                                                                      |
+|    197       return inner()                                                 |
+|    198                                                                      |
+| >  199     return cls(**self._request_raw(*args, **kwargs).json())          |
+|    200                                                                      |
+|    201   @overload                                                          |
+|    202   def generate(                                                      |
+|                                                                             |
+| C:\Python314\Lib\site-packages\ollama\_client.py:145 in _request_raw        |
+|                                                                             |
+|    142     except httpx.HTTPStatusError as e:                               |
+|    143       raise ResponseError(e.response.text, e.response.status_code) f |
+|    144     except httpx.ConnectError:                                       |
+| >  145       raise ConnectionError(CONNECTION_ERROR_MESSAGE) from None      |
+|    146                                                                      |
+|    147   @overload                                                          |
+|    148   def _request(                                                      |
++-----------------------------------------------------------------------------+
+ConnectionError: Failed to connect to Ollama. Please check that Ollama is 
+downloaded, running and accessible. https://ollama.com/download
