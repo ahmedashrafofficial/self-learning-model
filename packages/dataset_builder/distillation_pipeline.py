@@ -9,6 +9,16 @@ Stage 2: Toddler   — Tool discovery (when to use tools vs answer directly)
 Stage 3: Child     — Reasoning chains (multi-step logical decomposition)
 Stage 4: Teenager  — Self-correction (learning from errors and tracebacks)
 Stage 5: Adult     — Autonomous mastery (full end-to-end task execution)
+Stage 6: Architect — Clean Architecture & Pattern adherence (SafeHerRide)
+Stage 7: Security  — Vulnerability detection & secure coding
+Stage 8: Optimizer — Performance bottleneck identification & optimization
+Stage 9: Systems   — Distributed system design & scaling patterns
+Stage 10: Reviewer — Expert code review & anti-pattern detection
+Stage 11: Debugger — Systematic debugging & traceback analysis
+Stage 12: Refactorer — Code smell identification & safe transformations
+Stage 13: Tester — Test strategy, boundary testing & regression prevention
+Stage 14: Communicator — Technical writing, docs & explaining decisions
+Stage 15: Planner — Task estimation, prioritization & delivery planning
 """
 
 import json
@@ -24,6 +34,16 @@ STAGES = {
     3: {"name": "child",    "dataset": "data/datasets/stage_3_child.jsonl"},
     4: {"name": "teenager", "dataset": "data/datasets/stage_4_teenager.jsonl"},
     5: {"name": "adult",    "dataset": "data/datasets/stage_5_adult.jsonl"},
+    6: {"name": "architect","dataset": "data/datasets/stage_6_architect.jsonl"},
+    7: {"name": "security", "dataset": "data/datasets/stage_7_security.jsonl"},
+    8: {"name": "optimizer","dataset": "data/datasets/stage_8_optimizer.jsonl"},
+    9: {"name": "systems",  "dataset": "data/datasets/stage_9_systems.jsonl"},
+    10:{"name": "reviewer", "dataset": "data/datasets/stage_10_reviewer.jsonl"},
+    11:{"name": "debugger", "dataset": "data/datasets/stage_11_debugger.jsonl"},
+    12:{"name": "refactorer","dataset": "data/datasets/stage_12_refactorer.jsonl"},
+    13:{"name": "tester",   "dataset": "data/datasets/stage_13_tester.jsonl"},
+    14:{"name": "communicator","dataset": "data/datasets/stage_14_communicator.jsonl"},
+    15:{"name": "planner",  "dataset": "data/datasets/stage_15_planner.jsonl"},
 }
 
 # ─── Teacher Interface ───────────────────────────────────────────────────────
@@ -39,7 +59,7 @@ def ask_teacher(prompt: str, provider: str = "ollama", model: str = "qwen2.5-cod
                 "model": model,
                 "prompt": prompt,
                 "stream": False
-            }, timeout=120)
+            }, timeout=None)  # Infinite timeout: let the local 30B model think as long as it needs!
             return res.json().get("response", "")
 
         elif provider == "openai_compatible":
@@ -231,7 +251,7 @@ def _save_training_data(stage: int, raw_response: str):
 
 def get_current_stage() -> int:
     """Determines which stage the model has completed based on existing datasets."""
-    for stage_num in range(5, 0, -1):
+    for stage_num in range(15, 0, -1):
         path = Path(STAGES[stage_num]["dataset"])
         if path.exists() and path.stat().st_size > 0:
             return stage_num
@@ -250,7 +270,7 @@ STAGE_GENERATORS = {
 def run_distillation(
     stage: int = 1,
     teacher_provider: str = "ollama",
-    teacher_model: str = "qwen2.5-coder:1.5b",
+    teacher_model: str = "qwen3-coder:30b",
     count: int = 50
 ):
     """
@@ -265,8 +285,8 @@ def run_distillation(
         # SET TEACHER_BASE_URL=https://open.bigmodel.cn/api/paas/v4
         python -m packages.dataset_builder.distillation_pipeline --stage 3 --provider openai_compatible --model glm-4-plus
     """
-    if stage not in STAGE_GENERATORS:
-        print(f"❌ Invalid stage {stage}. Must be 1-5.")
+    if stage not in STAGES and stage not in STAGE_GENERATORS:
+        print(f"❌ Invalid stage {stage}. Must be 1-15.")
         return
     
     current = get_current_stage()
@@ -287,9 +307,9 @@ def run_distillation(
 if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser(description="Cognitive Curriculum Distillation Pipeline")
-    parser.add_argument("--stage", type=int, default=1, help="Developmental stage (1-5)")
+    parser.add_argument("--stage", type=int, default=1, help="Developmental stage (1-15)")
     parser.add_argument("--provider", type=str, default="ollama", help="Teacher provider (ollama, openai_compatible)")
-    parser.add_argument("--model", type=str, default="qwen2.5-coder:1.5b", help="Teacher model name")
+    parser.add_argument("--model", type=str, default="qwen3-coder:30b", help="Teacher model name")
     parser.add_argument("--count", type=int, default=50, help="Number of examples to generate")
     args = parser.parse_args()
     

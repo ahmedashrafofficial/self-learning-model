@@ -14,6 +14,9 @@ python -m packages.worker_trainer.trainer --stage 1
 # 3. Repeat for Stage 2 when ready
 python -m packages.dataset_builder.distillation_pipeline --stage 2
 python -m packages.worker_trainer.trainer --stage 2
+
+# 4. Generate advanced cognitive stages (6 through 15)
+python -m packages.dataset_builder.distillation_pipeline --stage 6
 ```
 
 ### AUTOMATED MODE (Walks through all stages):

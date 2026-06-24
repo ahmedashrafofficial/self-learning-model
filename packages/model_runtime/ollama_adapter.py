@@ -35,13 +35,15 @@ class OllamaAdapter:
         prompt += "\nOnly call one tool at a time. Wait for the tool result before continuing."
         return prompt
 
-    def generate(self, system_instruction: str, messages: list[dict[str, str]], temperature: float = 0.2) -> tuple[str, list[ToolCall]]:
+    def generate(self, system_instruction: str, messages: list[dict[str, str]], temperature: float = 0.2, inject_tools: bool = True) -> tuple[str, list[ToolCall]]:
         """
         Generate a response and parse out any tool calls.
         Returns (full_response_text, list_of_tool_calls).
         """
+        sys_prompt = self._build_system_prompt(system_instruction) if inject_tools else system_instruction
+        
         formatted_messages = [
-            {"role": "system", "content": self._build_system_prompt(system_instruction)},
+            {"role": "system", "content": sys_prompt},
             *messages,
         ]
 
