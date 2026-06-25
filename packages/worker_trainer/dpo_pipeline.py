@@ -51,7 +51,7 @@ class DPOPipeline:
         chosen_out = ""
         
         for idx, code in enumerate(candidates):
-            passed, output = self.verifier.verify_python_snippet(code)
+            passed, output = self.verifier.verify_snippet(code, language="python")
             if passed:
                 if not chosen:
                     chosen = code

@@ -9,26 +9,20 @@ from pathlib import Path
 
 # Fix for Windows OpenMP / PyArrow silent DLL collision crashes
 os.environ["KMP_DUPLICATE_LIB_OK"] = "TRUE"
+os.environ["HF_HUB_OFFLINE"] = "1"
+os.environ["HF_DATASETS_OFFLINE"] = "1"
 
-# ─── Stage-specific LoRA configurations ──────────────────────────────────────
-# Simpler stages need less adapter capacity. Complex stages need more.
-STAGE_CONFIGS = {
-    1: {"name": "infant",   "r": 4,  "alpha": 8,  "dataset": "data/datasets/stage_1_infant.jsonl",   "max_steps": 30},
-    2: {"name": "toddler",  "r": 8,  "alpha": 16, "dataset": "data/datasets/stage_2_toddler.jsonl",  "max_steps": 40},
-    3: {"name": "child",    "r": 16, "alpha": 32, "dataset": "data/datasets/stage_3_child.jsonl",     "max_steps": 60},
-    4: {"name": "teenager", "r": 16, "alpha": 32, "dataset": "data/datasets/stage_4_teenager.jsonl",  "max_steps": 60},
-    5: {"name": "adult",    "r": 32, "alpha": 64, "dataset": "data/datasets/stage_5_adult.jsonl",     "max_steps": 80},
-    6: {"name": "architect","r": 64, "alpha": 128, "dataset": "data/datasets/stage_6_architect.jsonl", "max_steps": 100},
-    7: {"name": "security", "r": 64, "alpha": 128, "dataset": "data/datasets/stage_7_security.jsonl",  "max_steps": 100},
-    8: {"name": "optimizer","r": 64, "alpha": 128, "dataset": "data/datasets/stage_8_optimizer.jsonl", "max_steps": 100},
-    9: {"name": "systems",  "r": 64, "alpha": 128, "dataset": "data/datasets/stage_9_systems.jsonl",   "max_steps": 100},
-    10:{"name": "reviewer", "r": 64, "alpha": 128, "dataset": "data/datasets/stage_10_reviewer.jsonl", "max_steps": 100},
-    11:{"name": "debugger", "r": 64, "alpha": 128, "dataset": "data/datasets/stage_11_debugger.jsonl", "max_steps": 100},
-    12:{"name": "refactorer","r": 64, "alpha": 128, "dataset": "data/datasets/stage_12_refactorer.jsonl","max_steps": 100},
-    13:{"name": "tester",   "r": 64, "alpha": 128, "dataset": "data/datasets/stage_13_tester.jsonl",   "max_steps": 100},
-    14:{"name": "communicator","r": 64,"alpha": 128, "dataset": "data/datasets/stage_14_communicator.jsonl","max_steps": 100},
-    15:{"name": "planner",  "r": 64, "alpha": 128, "dataset": "data/datasets/stage_15_planner.jsonl",  "max_steps": 100},
-}
+from packages.dataset_builder.distillation_pipeline import STAGES
+
+STAGE_CONFIGS = {}
+for s_num, s_info in STAGES.items():
+    r_val = min(4 + (s_num - 1) * 2, 32)
+    alpha_val = r_val * 2
+    steps = min(30 + (s_num - 1) * 10, 150)
+    STAGE_CONFIGS[s_num] = {
+        "name": s_info["name"], "dataset": s_info["dataset"],
+        "r": r_val, "alpha": alpha_val, "max_steps": steps
+    }
 
 # Legacy dataset from crawler.py (still works as a general training source)
 LEGACY_DATASET = "data/datasets/reasoning_sft.jsonl"
@@ -73,18 +67,30 @@ def _start_training_internal(stage: int = 0):
         return
 
     # ─── Resolve dataset and config ──────────────────────────────────────
-    if stage == 0:
-        # Legacy mode: train on crawler.py's general reasoning dataset
-        dataset_path = LEGACY_DATASET
-        lora_r, lora_alpha, max_steps = 8, 16, 20
-        adapter_name = "reasoning_adapter_v1"
-        stage_label = "Legacy (Crawler)"
+    if stage == 99:
+        dataset_path = "data/datasets/organic_experience.jsonl"
+        stage_label = "Stage 99: ORGANIC EXPERIENCE (Real-world Day-to-Day Learning)"
+        adapter_name = "organic_adapter"
+        if not os.path.exists(dataset_path):
+            raise FileNotFoundError(f"Organic dataset {dataset_path} does not exist. Run the Swarm to build experience first.")
+        # Organic experience uses an aggressive, wide, but shallow adaptation.
+        lora_r = 16
+        lora_alpha = 32
+        max_steps = 100
+        
     elif stage in STAGE_CONFIGS:
         cfg = STAGE_CONFIGS[stage]
         dataset_path = cfg["dataset"]
         lora_r, lora_alpha, max_steps = cfg["r"], cfg["alpha"], cfg["max_steps"]
         adapter_name = f"adapter_stage{stage}_{cfg['name']}"
         stage_label = f"Stage {stage}: {cfg['name'].upper()}"
+        
+    elif stage == 0:
+        dataset_path = LEGACY_DATASET
+        lora_r, lora_alpha, max_steps = 16, 16, 60
+        adapter_name = "reasoning_adapter_v1"
+        stage_label = "LEGACY (Crawler Synthetic)"
+        
     else:
         print(f"❌ Invalid stage {stage}. Use 0 (legacy) or 1-15 (curriculum).")
         return

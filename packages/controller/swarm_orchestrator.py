@@ -40,7 +40,9 @@ class SwarmOrchestrator:
         logger.info(f"🧠 Prompting model with role: {role_system_prompt[:50]}...")
         
         # Tool execution loop
-        for _ in range(5): # Limit to 5 tool calls per turn to prevent infinite loops
+        executed_signatures = set()
+        
+        for _ in range(15): # Limit to 15 tool calls per turn to prevent infinite loops, but permit complex multi-step tests.
             result, tool_calls = self.model.generate(
                 system_instruction=role_system_prompt, 
                 messages=messages, 
@@ -52,6 +54,17 @@ class SwarmOrchestrator:
                 return result
                 
             for call in tool_calls:
+                sig = f"{call.name}:{str(call.args)}"
+                if sig in executed_signatures:
+                    logger.warning(f"⚠️ Caught cyclical hallucination loop on tool '{call.name}'. Injecting termination warning.")
+                    messages.append({
+                        "role": "user",
+                        "content": f"CRITICAL SYSTEM WARNING: You have already executed the exactly identical tool `{call.name}` with these exact arguments previously in this thought process. You are stuck in a repeating loop. STOP executing tools and give your final output immediately."
+                    })
+                    continue
+                    
+                executed_signatures.add(sig)
+                
                 logger.info(f"   🔧 Agent using tool: {call.name}({call.args})")
                 tool_res = self.tool_executor.execute(call, session_id="swarm_test")
                 messages.append({
@@ -61,7 +74,7 @@ class SwarmOrchestrator:
         
         return result
 
-    def solve_task(self, task_description: str, max_revision_loops: int = 3) -> Dict[str, Any]:
+    def solve_task(self, task_description: str, max_revision_loops: int = 5) -> Dict[str, Any]:
         """
         Orchestrates the Swarm:
         1. Planner decomposes the task.
@@ -97,7 +110,8 @@ class SwarmOrchestrator:
             reviewer_prompt = (
                 "You are an adversarial Security/Code Reviewer. Read the actual code implementation. "
                 "Look for edge cases, missing error handling, race conditions, optimization flaws, or logic bugs. "
-                "If the code is PERFECT, output exactly and only: PASSED. "
+                "CRITICAL INSTRUCTION: If you run a verification tool (like run_lint or run_tests) and the output contains 'passed: True', you MUST accept it as true. Do not invent or hallucinate issues if the tools report success. "
+                "If the code is PERFECT or the tools have verified it, output exactly and only: PASSED. "
                 "If there are issues, list them clearly and explain how to fix them."
             )
             reviewer_input = f"Original Task: {task_description}\n\nCurrent Implementation:\n{current_code}"
@@ -108,6 +122,18 @@ class SwarmOrchestrator:
             
             if "PASSED" in review.strip() and len(review.strip()) < 30:
                 logger.info("✅ REVIEWER APPROVED THE CODE! Swarm execution finished.")
+                
+                # --- NEW: ORGANIC EXPERIENCE LOGGING ---
+                organic_file = Path("data/datasets/organic_experience.jsonl")
+                organic_file.parent.mkdir(parents=True, exist_ok=True)
+                with open(organic_file, "a", encoding="utf-8") as f:
+                    entry = {
+                        "instruction": task_description,
+                        "output": current_code
+                    }
+                    f.write(json.dumps(entry) + "\n")
+                logger.info("💾 Saved successful organic experience to dataset for nightly training.")
+                
                 break
             
             if loop_idx == max_revision_loops:

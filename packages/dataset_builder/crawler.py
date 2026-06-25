@@ -43,26 +43,30 @@ def synthesize_reasoning_trace(problem: Dict) -> Dict:
 Look at this real-world problem: {problem['title']}
 {problem['body'][:1000]} # Truncating for speed
 
-Format your response exactly like this:
-<memory>State what factual API knowledge is needed here.</memory>
-<reason>Step-by-step logic on how to approach this problem.</reason>
-OUTPUT: Proposed solution logic.
+You MUST output your response in strict JSON format.
+The JSON must contain three keys:
+- "memory": A string stating what factual API knowledge is needed.
+- "thinking": Step-by-step logic on how to approach this problem.
+- "output": The proposed solution code or logic.
 """
     print(f"🧠 Asking Local Model to analyze: {problem['title']}")
     
     try:
-        # Hitting your local Ollama instance instead of OpenAI!
+        # Hitting your local Ollama instance instead of OpenAI, forcing rigorous JSON outputs!
         res = requests.post("http://localhost:11434/api/generate", json={
             "model": "qwen2.5-coder:1.5b", # Using your local model as the teacher for now
             "prompt": prompt,
-            "stream": False
+            "stream": False,
+            "format": "json"
         })
         text = res.json().get("response", "")
         
+        parsed = json.loads(text)
         return {
             "input": prompt,
-            "thinking": text, # Raw generated text containing <reason> and <memory>
-            "output": "Extracted logic output."
+            "thinking": parsed.get("thinking", ""),
+            "memory": parsed.get("memory", ""),
+            "output": parsed.get("output", "")
         }
     except Exception as e:
         print(f"❌ Model generation failed: {e}")
@@ -71,9 +75,12 @@ OUTPUT: Proposed solution logic.
 import re
 from packages.retrieval.qdrant_client import QdrantClient
 
-def extract_memory_facts(text: str) -> List[str]:
-    """Extracts all text within <memory> tags from the trace."""
-    return re.findall(r'<memory>(.*?)</memory>', text, re.DOTALL)
+def extract_memory_facts(trace: Dict) -> List[str]:
+    """Extracts the memory fact from the JSON trace safely."""
+    mem = trace.get("memory", "")
+    if mem:
+        return [mem]
+    return []
 
 def embed_text(text: str) -> List[float]:
     """Hits the local Ollama embeddings API using nomic-embed-text."""
@@ -97,7 +104,59 @@ def run_crawler_pipeline(output_dataset: Path):
     training_data = []
     
     # Initialize Qdrant Client to store our facts
-    qdrant = QdrantClient(host="localhost", port=6333)
+    import subprocess
+    import time
+
+    def ensure_qdrant_running():
+        """Ensures Docker is running and Qdrant is spun up."""
+        print("🐳 Checking Docker Daemon status...")
+        try:
+            subprocess.run(["docker", "info"], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except (subprocess.CalledProcessError, FileNotFoundError):
+            print("🚀 Docker is offline! Booting Docker Desktop...")
+            try:
+                # Windows default installation path
+                subprocess.Popen([r"C:\Program Files\Docker\Docker\Docker Desktop.exe"])
+            except FileNotFoundError:
+                print("❌ Docker Desktop not found at default path. Cannot auto-start Qdrant.")
+                return False
+                
+            print("⏳ Waiting for Docker Daemon to initialize (this can take up to 30 seconds)...")
+            attempts = 0
+            while attempts < 30:
+                try:
+                    subprocess.run(["docker", "info"], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    print("✅ Docker Daemon is online!")
+                    break
+                except subprocess.CalledProcessError:
+                    time.sleep(1)
+                    attempts += 1
+            else:
+                print("❌ Timed out waiting for Docker Daemon.")
+                return False
+
+        print("🔍 Checking if Qdrant container is active...")
+        res = subprocess.run(["docker", "ps", "--filter", "ancestor=qdrant/qdrant", "--format", "{{.ID}}"], capture_output=True, text=True)
+        if not res.stdout.strip():
+            print("🏗️ Qdrant not running. Spinning up vector database layer...")
+            subprocess.run([
+                "docker", "run", "-d", "-p", "6333:6333", "-p", "6334:6334", 
+                "--name", "qdrant_memory", "qdrant/qdrant"
+            ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            time.sleep(3) # Wait for Qdrant API
+        return True
+
+    if ensure_qdrant_running():
+        try:
+            from packages.retrieval.qdrant_client import QdrantClient
+            qdrant = QdrantClient(host="localhost", port=6333)
+            print("✅ Vector Database Integration Active.")
+        except BaseException as e:
+            print(f"⚠️ Qdrant errored out during initialization: {e}")
+            qdrant = None
+    else:
+        qdrant = None
+        
     memory_count = 0
     
     for p in problems:
@@ -112,22 +171,26 @@ def run_crawler_pipeline(output_dataset: Path):
             })
             
             # 2. Facts -> Qdrant Memory DB
-            facts = extract_memory_facts(trace["thinking"])
-            for fact in facts:
-                vector = embed_text(fact)
-                if vector:
-                    # Storing original StackOverflow URL and the fact extracted
-                    qdrant.upsert(
-                        id_str=fact[:50],  # using a slice of the fact for stable ID hashing
-                        vector=vector,
-                        payload={
-                            "text": fact.strip(),
-                            "source_url": p["url"],
-                            "problem_title": p["title"]
-                        }
-                    )
-                    memory_count += 1
-                    print(f"💾 Saved fact to Qdrant Memory: {fact[:50]}...")
+            if qdrant:
+                facts = extract_memory_facts(trace)
+                for fact in facts:
+                    vector = embed_text(fact)
+                    if vector:
+                        # Storing original StackOverflow URL and the fact extracted
+                        try:
+                            qdrant.upsert(
+                                id_str=fact[:50],  # using a slice of the fact for stable ID hashing
+                                vector=vector,
+                                payload={
+                                    "text": fact.strip(),
+                                    "source_url": p["url"],
+                                    "problem_title": p["title"]
+                                }
+                            )
+                            memory_count += 1
+                            print(f"💾 Saved fact to Qdrant Memory: {fact[:50]}...")
+                        except BaseException as e:
+                            print(f"⚠️ Failed memory upsert: {e}")
         
     output_dataset.parent.mkdir(parents=True, exist_ok=True)
     with open(output_dataset, "a", encoding="utf-8") as f:

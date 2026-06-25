@@ -24,6 +24,12 @@ python -m packages.dataset_builder.distillation_pipeline --stage 6
 python -m packages.worker_trainer.auto_upgrade_loop --mode curriculum
 ```
 
+### EXAM-ONLY MODE (Forced testing without training):
+```powershell
+# Takes the final exams. If the model fails, it trashes its graduation certificate (.passed).
+python -m packages.worker_trainer.auto_upgrade_loop --mode exam_only
+```
+
 ---
 
 ## 🌐 Pipeline B: The Crawler (Daily Real-World Experience)
@@ -45,6 +51,20 @@ python -m packages.worker_trainer.auto_upgrade_loop --mode legacy
 
 # You run this occasionally in Terminal Tab B
 python -m packages.dataset_builder.crawler
+```
+
+---
+
+## 🐝 Pipeline C: Organic Swarm Experience (Day-to-day Learning)
+This pipeline bridges the actual Autonomous Swarm's daily validated outputs directly to the neural network weights.
+
+### AUTOMATED MODE:
+```powershell
+# 1. Run the Swarm and assign it real programming tasks
+python main.py
+
+# 2. To digest the Swarm's organic day-to-day experiences dynamically
+python -m packages.worker_trainer.auto_upgrade_loop --mode all
 ```
 
 ---

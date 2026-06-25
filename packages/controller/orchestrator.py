@@ -107,17 +107,18 @@ class Orchestrator:
                 import re
                 
                 # Look for ```python ... ``` blocks
-                code_blocks = re.findall(r'```python\n(.*?)\n```', content, re.DOTALL)
+                code_blocks = re.findall(r'```([a-zA-Z#]+)\n(.*?)\n```', content, re.DOTALL)
                 
                 if code_blocks:
                     # We will verify the last code block (usually the final answer)
-                    final_code = code_blocks[-1]
+                    lang, final_code = code_blocks[-1]
+                    lang = lang.lower().replace("c#", "csharp")
                     
                     from packages.verifier.rules_engine import Verifier
                     verifier = Verifier(project_root=".")
                     
                     # Try to execute the proposed final answer in the sandbox!
-                    success, output = verifier.verify_python_snippet(final_code)
+                    success, output = verifier.verify_snippet(final_code, language=lang)
                     
                     if not success:
                         print(f"⚠️ Sandbox execution crashed! Trapping model in self-correction loop...")

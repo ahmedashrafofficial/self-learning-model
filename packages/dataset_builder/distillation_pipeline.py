@@ -23,29 +23,33 @@ Stage 15: Planner — Task estimation, prioritization & delivery planning
 
 import json
 import requests
+import glob
+import re
+import os
 from pathlib import Path
 from typing import List, Dict, Optional
 
-# ─── Configuration ────────────────────────────────────────────────────────────
-
-STAGES = {
-    1: {"name": "infant",   "dataset": "data/datasets/stage_1_infant.jsonl"},
-    2: {"name": "toddler",  "dataset": "data/datasets/stage_2_toddler.jsonl"},
-    3: {"name": "child",    "dataset": "data/datasets/stage_3_child.jsonl"},
-    4: {"name": "teenager", "dataset": "data/datasets/stage_4_teenager.jsonl"},
-    5: {"name": "adult",    "dataset": "data/datasets/stage_5_adult.jsonl"},
-    6: {"name": "architect","dataset": "data/datasets/stage_6_architect.jsonl"},
-    7: {"name": "security", "dataset": "data/datasets/stage_7_security.jsonl"},
-    8: {"name": "optimizer","dataset": "data/datasets/stage_8_optimizer.jsonl"},
-    9: {"name": "systems",  "dataset": "data/datasets/stage_9_systems.jsonl"},
-    10:{"name": "reviewer", "dataset": "data/datasets/stage_10_reviewer.jsonl"},
-    11:{"name": "debugger", "dataset": "data/datasets/stage_11_debugger.jsonl"},
-    12:{"name": "refactorer","dataset": "data/datasets/stage_12_refactorer.jsonl"},
-    13:{"name": "tester",   "dataset": "data/datasets/stage_13_tester.jsonl"},
-    14:{"name": "communicator","dataset": "data/datasets/stage_14_communicator.jsonl"},
-    15:{"name": "planner",  "dataset": "data/datasets/stage_15_planner.jsonl"},
-}
-
+# --- DYNAMIC STAGE RESOLUTION ---
+STAGES = {}
+datasets_dir = Path("data") / "datasets"
+if datasets_dir.exists():
+    for filepath in glob.glob(str(datasets_dir / "stage_*.jsonl")):
+        basename = os.path.basename(filepath)
+        if "cumulative" in basename: continue
+        match = re.search(r"stage_(\d+)_([a-zA-Z0-9_\-]+)\.jsonl", basename)
+        if match:
+            stage_num = int(match.group(1))
+            stage_name = match.group(2)
+            STAGES[stage_num] = {
+                "name": stage_name,
+                "dataset": str(filepath)
+            }
+STAGES = dict(sorted(STAGES.items()))
+if not STAGES:
+    STAGES = {
+        1: {"name": "infant", "dataset": "data/datasets/stage_1_infant.jsonl"},
+        2: {"name": "toddler", "dataset": "data/datasets/stage_2_toddler.jsonl"}
+    }
 # ─── Teacher Interface ───────────────────────────────────────────────────────
 
 def ask_teacher(prompt: str, provider: str = "ollama", model: str = "qwen2.5-coder:1.5b") -> Optional[str]:

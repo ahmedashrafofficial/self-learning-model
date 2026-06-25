@@ -121,6 +121,11 @@ class OllamaAdapter:
                     tool_calls.append(ToolCall(name=payload["name"], args=payload.get("args", {})))
                 except json.JSONDecodeError as e:
                     print(f"\n[model_runtime] Failed to parse TOOL JSON: {e} -> `{json_str}`")
+                    # Inject an error tool call so the agent sees its mistake and fixes it!
+                    tool_calls.append(ToolCall(
+                        name="system_syntax_error", 
+                        args={"error": f"JSONDecodeError: {e}. Remember to use strict JSON with double quotes!"}
+                    ))
                 
                 # Truncate content to exactly AFTER the first tool call to drop hallucinations
                 content = content[:end_brace + 1]
