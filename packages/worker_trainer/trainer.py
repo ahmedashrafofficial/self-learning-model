@@ -101,16 +101,27 @@ def _start_training_internal(stage: int = 0):
         return
         
     # ─── Dataset Merging (Cumulative Knowledge) ──────────────────────────
-    if stage > 1 and stage in STAGE_CONFIGS:
-        print(f"🔄 Merging datasets from Stage 1 to {stage} to prevent catastrophic forgetting...")
+    if stage > 1:
+        print(f"🔄 Merging all historical datasets up to stage {stage} to prevent catastrophic forgetting...")
         merged_path = f"data/datasets/stage_{stage}_cumulative.jsonl"
         with open(merged_path, "w", encoding="utf-8") as outfile:
-            for s in range(1, stage + 1):
-                src_path = STAGE_CONFIGS[s]["dataset"]
-                if os.path.exists(src_path):
-                    with open(src_path, "r", encoding="utf-8") as infile:
-                        outfile.write(infile.read())
-                        if not outfile.tell() == 0: outfile.write("\n")
+            # 1. Merge all curriculum stages up to the current stage (or all 15 if Stage 99)
+            for s in range(1, 16):
+                if s > stage and stage != 99: 
+                    continue
+                if s in STAGE_CONFIGS:
+                    src_path = STAGE_CONFIGS[s]["dataset"]
+                    if os.path.exists(src_path):
+                        with open(src_path, "r", encoding="utf-8") as infile:
+                            outfile.write(infile.read())
+                            if not outfile.tell() == 0: outfile.write("\n")
+                            
+            # 2. If Stage 99, ALSO append the organic data at the very end
+            if stage == 99 and os.path.exists("data/datasets/organic_experience.jsonl"):
+                with open("data/datasets/organic_experience.jsonl", "r", encoding="utf-8") as infile:
+                    outfile.write(infile.read())
+                    if not outfile.tell() == 0: outfile.write("\n")
+                    
         dataset_path = merged_path
         print(f"✅ Created cumulative dataset: {merged_path}")
 
@@ -126,19 +137,31 @@ def _start_training_internal(stage: int = 0):
 
     print("🔄 Formatting dataset to ChatML...")
     def format_chatml(example):
-        instruction = example.get("instruction", "")
-        input_text = example.get("input", "")
+        instruction = str(example.get("instruction", "") or "")
+        input_text = str(example.get("input", "") or "")
+        
         thinking = example.get("thinking", "")
+        if isinstance(thinking, (dict, list)):
+            import json
+            thinking = json.dumps(thinking, indent=2)
+        else:
+            thinking = str(thinking or "")
+            
         output = example.get("output", "")
+        if isinstance(output, (dict, list)):
+            import json
+            output = json.dumps(output, indent=2)
+        else:
+            output = str(output or "")
         
         # Combine instruction and input
         user_content = instruction
-        if input_text:
+        if input_text and input_text != "None":
             user_content += f"\n\n{input_text}"
             
         # Combine thinking and output
         assistant_content = ""
-        if thinking:
+        if thinking and thinking != "None":
             assistant_content += f"{thinking}\n\n"
         assistant_content += output
         

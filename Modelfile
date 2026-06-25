@@ -1,6 +1,8 @@
 FROM qwen2.5-coder:1.5b
-# HOT SWAP: Stage 15
-ADAPTER D:\P.L\AI\projects\self-learning-model\data\checkpoints\adapter_stage15_planner\adapter_stage15_planner.gguf
+# HOT SWAP: ORGANIC EXPERIENCE UPDATE
+# The Student ID we use for identification
+# STUDENT_MODEL = "self-learning-coder"
+ADAPTER D:\P.L\AI\projects\self-learning-model\data\checkpoints\organic_adapter\organic_adapter.gguf
 
 SYSTEM """You are a self-improving coding agent. 
 Use your trained reasoning logic for problem-solving.

@@ -49,6 +49,8 @@ def create_gguf_and_push_to_ollama(adapter_name: str, label: str) -> bool:
     print(f"📝 Writing dynamic Modelfile ({label})...")
     modelfile_content = f"""FROM qwen2.5-coder:1.5b
 # HOT SWAP: {label}
+# The Student ID we use for identification
+# STUDENT_MODEL = "self-learning-coder"
 ADAPTER {gguf_path.absolute()}
 
 SYSTEM \"\"\"You are a self-improving coding agent. 
@@ -298,7 +300,7 @@ def run_organic_progression():
 if __name__ == "__main__":
     import argparse
     parser = argparse.ArgumentParser(description="AI Self-Improvement Loop")
-    parser.add_argument("--mode", choices=["curriculum", "exam_only", "legacy", "all"], default="curriculum")
+    parser.add_argument("--mode", choices=["curriculum", "exam_only", "all"], default="curriculum")
     args = parser.parse_args()
     
     if args.mode == "all":
@@ -308,5 +310,3 @@ if __name__ == "__main__":
         run_curriculum_progression()
     elif args.mode == "exam_only":
         run_exam_suite()
-    else:
-        watch_legacy_dataset()

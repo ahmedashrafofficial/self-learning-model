@@ -1,0 +1,25 @@
+HARD CRASH TRAPPED in start_training:
+TypeError: can only concatenate str (not "dict") to str
+Traceback (most recent call last):
+  File "D:\P.L\AI\projects\self-learning-model\packages\worker_trainer\trainer.py", line 32, in start_training
+    _start_training_internal(stage)
+    ~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^
+  File "D:\P.L\AI\projects\self-learning-model\packages\worker_trainer\trainer.py", line 149, in _start_training_internal
+    dataset = dataset.map(format_chatml)
+  File "C:\Python314\Lib\site-packages\datasets\arrow_dataset.py", line 576, in wrapper
+    out: Union["Dataset", "DatasetDict"] = func(self, *args, **kwargs)
+                                           ~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Python314\Lib\site-packages\datasets\arrow_dataset.py", line 3633, in map
+    for rank, done, content in Dataset._map_single(**unprocessed_kwargs):
+                               ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Python314\Lib\site-packages\datasets\arrow_dataset.py", line 3973, in _map_single
+    for i, example in iter_outputs(shard_iterable):
+                      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^
+  File "C:\Python314\Lib\site-packages\datasets\arrow_dataset.py", line 3951, in iter_outputs
+    yield i, apply_function(example, i, offset=offset)
+             ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Python314\Lib\site-packages\datasets\arrow_dataset.py", line 3872, in apply_function
+    processed_inputs = function(*fn_args, *additional_args, **fn_kwargs)
+  File "D:\P.L\AI\projects\self-learning-model\packages\worker_trainer\trainer.py", line 143, in format_chatml
+    assistant_content += output
+TypeError: can only concatenate str (not "dict") to str

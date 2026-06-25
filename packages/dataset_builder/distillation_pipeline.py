@@ -52,7 +52,7 @@ if not STAGES:
     }
 # ─── Teacher Interface ───────────────────────────────────────────────────────
 
-def ask_teacher(prompt: str, provider: str = "ollama", model: str = "qwen2.5-coder:1.5b") -> Optional[str]:
+def ask_teacher(prompt: str, provider: str = "ollama", model: str = "qwen3-coder:30b") -> Optional[str]:
     """
     Sends a prompt to the Teacher LLM and returns its response.
     Supports multiple providers so you can swap in GLM 5.2, DeepSeek, Claude, etc.

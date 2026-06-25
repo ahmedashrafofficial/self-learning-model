@@ -21,7 +21,7 @@ class SwarmOrchestrator:
     and running them sequentially on the exact same model instance.
     """
     
-    def __init__(self, model_name: str = "qwen2.5-coder:1.5b", host: str = "http://localhost:11434"):
+    def __init__(self, model_name: str = "self-learning-coder", host: str = "http://localhost:11434"):
         self.model = OllamaAdapter(default_model=model_name, host=host)
         self.verifier = Verifier(project_root=".")
         self.tool_executor = ToolExecutor(

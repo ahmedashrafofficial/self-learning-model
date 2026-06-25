@@ -33,13 +33,17 @@ def crawl_coding_problems_from_web(limit: int = 5) -> List[Dict]:
         print(f"❌ Failed to surf the web: {e}")
         return []
 
+# Distillation Configuration
+TEACHER_MODEL = "qwen3-coder:30b" # High-intelligence logic generator
+STUDENT_MODEL = "self-learning-coder" # The actual model we are evolving
+
 def synthesize_reasoning_trace(problem: Dict) -> Dict:
     """
-    Uses your LOCAL OLLAMA model to generate the <reason> logic from the crawled problem.
+    Uses the massive TEACHER MODEL to generate flawless reasoning for the student to learn.
     """
     import requests
     
-    prompt = f"""You are generating training data.
+    prompt = f"""You are generating expert training data.
 Look at this real-world problem: {problem['title']}
 {problem['body'][:1000]} # Truncating for speed
 
@@ -49,12 +53,12 @@ The JSON must contain three keys:
 - "thinking": Step-by-step logic on how to approach this problem.
 - "output": The proposed solution code or logic.
 """
-    print(f"🧠 Asking Local Model to analyze: {problem['title']}")
+    print(f"🧠 Asking Teacher ({TEACHER_MODEL}) to analyze: {problem['title']}")
     
     try:
-        # Hitting your local Ollama instance instead of OpenAI, forcing rigorous JSON outputs!
+        # Hitting the 32B Teacher for high-intelligence logic!
         res = requests.post("http://localhost:11434/api/generate", json={
-            "model": "qwen2.5-coder:1.5b", # Using your local model as the teacher for now
+            "model": TEACHER_MODEL, 
             "prompt": prompt,
             "stream": False,
             "format": "json"
@@ -96,8 +100,8 @@ def embed_text(text: str) -> List[float]:
         print(f"⚠️ Failed to embed text: {e}")
         return []
 
-def run_crawler_pipeline(output_dataset: Path):
-    problems = crawl_coding_problems_from_web(limit=3)
+def run_crawler_pipeline(output_dataset: Path, limit: int = 3):
+    problems = crawl_coding_problems_from_web(limit=limit)
     if not problems:
         return
         
@@ -201,4 +205,9 @@ def run_crawler_pipeline(output_dataset: Path):
     print(f"✅ Memory DB Updated. Pushed {memory_count} new facts into Qdrant for semantic retrieval.")
 
 if __name__ == "__main__":
-    run_crawler_pipeline(Path("data/datasets/reasoning_sft.jsonl"))
+    import argparse
+    parser = argparse.ArgumentParser(description="Live Web Crawler & Logic Synthesizer")
+    parser.add_argument("--limit", type=int, default=3, help="Number of StackOverflow questions to scrape per run")
+    args = parser.parse_args()
+    
+    run_crawler_pipeline(Path("data/datasets/reasoning_sft.jsonl"), limit=args.limit)

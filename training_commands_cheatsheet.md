@@ -38,19 +38,16 @@ This pipeline continuously trains the model on new GitHub/StackOverflow issues.
 ### MANUAL MODE:
 ```powershell
 # 1. Send the web crawler out to grab internet coding issues
-python -m packages.dataset_builder.crawler
+python -m packages.dataset_builder.crawler --limit 10
 
-# 2. Train the local model on the raw crawler traces (Legacy Stage 0)
-python -m packages.worker_trainer.trainer --stage 0
+# 2. Review the output
+# See: data/datasets/reasoning_sft.jsonl
 ```
 
 ### AUTOMATED MODE:
 ```powershell
-# You leave this running in Terminal Tab A
-python -m packages.worker_trainer.auto_upgrade_loop --mode legacy
-
 # You run this occasionally in Terminal Tab B
-python -m packages.dataset_builder.crawler
+python -m packages.dataset_builder.crawler --limit 20
 ```
 
 ---
